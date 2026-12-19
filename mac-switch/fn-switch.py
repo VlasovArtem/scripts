@@ -45,7 +45,24 @@ def make_idle_timer():
 
 
 def log(text):
-    print(time.strftime("%H:%M:%S"), text, flush=True)
+    print(time.strftime("%Y-%m-%d %H:%M:%S"), text, flush=True)
+
+
+def check_permission():
+    """Moving the mouse needs Input Monitoring. Ask for it if missing."""
+    iokit = C.CDLL("/System/Library/Frameworks/IOKit.framework/IOKit")
+    iokit.IOHIDCheckAccess.restype = C.c_uint32
+    iokit.IOHIDCheckAccess.argtypes = [C.c_uint32]
+    iokit.IOHIDRequestAccess.restype = C.c_bool
+    iokit.IOHIDRequestAccess.argtypes = [C.c_uint32]
+    listen, granted = 1, 0
+    if iokit.IOHIDCheckAccess(listen) == granted:
+        return
+    path = C.create_string_buffer(4096)
+    C.CDLL(None).proc_pidpath(os.getpid(), path, 4096)
+    log("Input Monitoring is not allowed yet, so the mouse will not switch.")
+    log(f"Allow this program, then restart: {path.value.decode()}")
+    iokit.IOHIDRequestAccess(listen)
 
 
 def watch(lib, keyboard, typed_within, idle, on_leave, on_return,
@@ -97,6 +114,7 @@ def main():
             value = settings["my_input"]
             log(f"Bringing the monitor back to input {value}.")
             tools["switch_monitor"](value, settings["lg_alt"])
+    check_permission()
     try:
         watch(lib, settings["keyboard"], settings["typed_within"],
               make_idle_timer(), action, come_back)
