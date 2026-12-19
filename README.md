@@ -14,6 +14,7 @@ arrive at also asks the monitor to show its input.
 | `fn-switch.py` | Watches the keyboard and triggers the switch |
 | `switch-mac.py` | Sends the mouse and monitor to the other Mac |
 | `install.sh` | Runs `fn-switch.py` in the background at every login |
+| `launcher.c` | Small app that holds the permission for `install.sh` |
 | `list-devices.py` | Shows keyboard and mouse IDs |
 | `config.py` | Reads the settings from `.env` |
 | `.env.example` | Settings template |
@@ -101,11 +102,11 @@ both Macs:
 ./install.sh
 ```
 
-It starts now and at every login, and restarts if it crashes. The background
-program needs its **own** Input Monitoring permission, separate from the
-terminal's. macOS should ask for it. If it does not, the log names the program to
-add in System Settings > Privacy & Security > Input Monitoring. Run
-`./install.sh` again after allowing it.
+It starts now and at every login, and restarts if it crashes. The script builds
+a small app, `~/Applications/Mac Switch.app`, which needs its **own** Input
+Monitoring permission, separate from the terminal's. macOS should ask for it. If
+it does not, add the app in System Settings > Privacy & Security > Input
+Monitoring. Run `./install.sh` again after allowing it.
 
 ```sh
 tail -f ~/Library/Logs/mac-switch.log   # see what it does

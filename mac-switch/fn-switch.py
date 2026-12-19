@@ -58,10 +58,9 @@ def check_permission():
     listen, granted = 1, 0
     if iokit.IOHIDCheckAccess(listen) == granted:
         return
-    path = C.create_string_buffer(4096)
-    C.CDLL(None).proc_pidpath(os.getpid(), path, 4096)
+    program = os.environ.get("MAC_SWITCH_APP", "your terminal app")
     log("Input Monitoring is not allowed yet, so the mouse will not switch.")
-    log(f"Allow this program, then restart: {path.value.decode()}")
+    log(f"Allow this program, then restart: {program}")
     iokit.IOHIDRequestAccess(listen)
 
 
@@ -113,7 +112,11 @@ def main():
         def come_back():
             value = settings["my_input"]
             log(f"Bringing the monitor back to input {value}.")
-            tools["switch_monitor"](value, settings["lg_alt"])
+            # The Mac may need a moment to see the monitor again.
+            for _ in range(5):
+                if tools["switch_monitor"](value, settings["lg_alt"]):
+                    break
+                time.sleep(1)
     check_permission()
     try:
         watch(lib, settings["keyboard"], settings["typed_within"],

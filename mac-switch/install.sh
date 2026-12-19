@@ -8,6 +8,7 @@ LABEL="com.vlasovartem.mac-switch"
 PYTHON="/usr/bin/python3"
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PLIST="$HOME/Library/LaunchAgents/$LABEL.plist"
+APP="$HOME/Applications/Mac Switch.app"
 LOG="$HOME/Library/Logs/mac-switch.log"
 DOMAIN="gui/$(id -u)"
 
@@ -15,6 +16,8 @@ launchctl bootout "$DOMAIN/$LABEL" 2>/dev/null || true
 
 if [ "${1:-}" = "uninstall" ]; then
     rm -f "$PLIST"
+    rm -rf "$APP"
+    tccutil reset ListenEvent "$LABEL" >/dev/null 2>&1 || true
     echo "Removed. Log kept at $LOG"
     exit 0
 elif [ -n "${1:-}" ]; then
@@ -38,16 +41,41 @@ if pgrep -f "fn-switch.py" >/dev/null; then
     exit 1
 fi
 
-mkdir -p "$(dirname "$PLIST")" "$(dirname "$LOG")"
-"$PYTHON" - "$PLIST" "$LABEL" "$PYTHON" "$HERE/fn-switch.py" "$LOG" <<'PY'
+# Built only once: a rebuilt app would need its permission again.
+if [ ! -x "$APP/Contents/MacOS/mac-switch" ]; then
+    mkdir -p "$APP/Contents/MacOS"
+    "$PYTHON" - "$APP/Contents/Info.plist" "$LABEL" <<'PY'
 import plistlib
 import sys
 
-path, label, python, script, log = sys.argv[1:]
+with open(sys.argv[1], "wb") as file:
+    plistlib.dump({
+        "CFBundleIdentifier": sys.argv[2],
+        "CFBundleName": "Mac Switch",
+        "CFBundleExecutable": "mac-switch",
+        "CFBundlePackageType": "APPL",
+        "CFBundleVersion": "1",
+        "CFBundleShortVersionString": "1.0",
+        "LSUIElement": True,
+    }, file)
+PY
+    cc -O2 -Wall -o "$APP/Contents/MacOS/mac-switch" "$HERE/launcher.c" -framework IOKit
+    codesign --force --sign - --identifier "$LABEL" "$APP"
+    tccutil reset ListenEvent "$LABEL" >/dev/null 2>&1 || true
+    echo "Built $APP"
+fi
+
+mkdir -p "$(dirname "$PLIST")" "$(dirname "$LOG")"
+"$PYTHON" - "$PLIST" "$LABEL" "$APP" "$PYTHON" "$HERE/fn-switch.py" "$LOG" <<'PY'
+import plistlib
+import sys
+
+path, label, app, python, script, log = sys.argv[1:]
 with open(path, "wb") as file:
     plistlib.dump({
         "Label": label,
-        "ProgramArguments": [python, script],
+        "ProgramArguments": [app + "/Contents/MacOS/mac-switch", python, script],
+        "EnvironmentVariables": {"MAC_SWITCH_APP": app},
         "RunAtLoad": True,
         "KeepAlive": True,
         "ThrottleInterval": 30,
